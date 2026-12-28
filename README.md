@@ -2,6 +2,8 @@
 
 [离线游戏](潮汐巡航.html) · [六镜分镜](storyboard/分镜.jpg) · [实景短片](storyboard/潮汐巡航.mp4) · [Blender 场景](blender/Tidewatch.blend)
 
+[Agent 开发入口](AGENTS.md) · [开发手册与任务索引](docs/README.md)
+
 ![潮汐巡航游戏实景](storyboard/游戏界面.jpg)
 
 下载或复制根目录的 **潮汐巡航.html**，用支持 WebGL 2 的浏览器直接打开。模型、天空和程序都已内嵌。首次操作会启动海浪、马达、入水和雷声音效。浏览器地址栏刷新会开始新航程。
@@ -36,17 +38,24 @@
 
 ## 开发与复现
 
-使用 Node.js 22。可直接使用已有 GLB 开发，无需安装 Blender。将 dist 目录发布到静态服务器即可运行网页版本。
+推荐使用 Node.js 22.12 及以上的 22.x。仓库已包含 GLB，普通前端开发可直接启动。开发服务会持续运行，打开终端打印的本地地址即可试玩。
 
 ```sh
 npm ci
 npm run dev
+```
+
+在另一个终端先构建、再测试。测试的最后一步会直接打开刚生成的离线 HTML。
+
+```sh
 npm run build
 npm test
 ```
 
-- `npm run build` 生成静态站点和根目录单文件游戏。
-- `npm test` 用 Playwright 驱动 Chrome，覆盖航线、碰撞采样、垂钓、结算、天气循环、分辨率调节和离线加载。无本机 Chrome 时可安装 Playwright Chromium。
-- `npm run assets` 在 macOS 上调用 Blender，依据 [场景脚本](blender/archipelago.py)重建并覆盖 `blender/Tidewatch.blend` 和 `public/art/coast.glb`。手工编辑前可另存副本。海水、天空、天气及动态鸟群在网页中实时渲染。
-- `npm run storyboard` 重新生成六张截图、色板和分镜总图。开发服务器的 `?capture` 模式供录制脚本逐帧驱动。
-- `npm run reel` 重录 25.5 秒的 H.264 / AAC 演示，需要可调用的 FFmpeg。
+| 要做的事 | 文档 |
+| --- | --- |
+| 调整驾驶、巡岛、垂钓或 HUD | [运行时与玩法](docs/gameplay.md) |
+| 开发海面、镜头、天气和音效 | [渲染、天气与声音](docs/rendering.md) |
+| 重建模型、调整岛屿或替换贴图 | [Blender、场景资产与岸线](docs/assets.md) |
+| 复现问题、运行自动化、检验手机与离线版 | [测试、逐帧调试与排错](docs/testing.md) |
+| 发布静态网站、导出 HTML、重做分镜或视频 | [构建、媒体与交付](docs/delivery.md) |
