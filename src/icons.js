@@ -1,4 +1,6 @@
 const shapes = {
+  moon: '<path d="M20.7 14.3a9.1 9.1 0 0 1-11-11.1 9 9 0 1 0 11 11.1z"/><path d="M17 3v6m-3-3h6"/>',
+  case: '<path d="M3 8c0-2 1-3 3-3h12q3 0 3 3v10H3zm0 3h7m4 0h7M7 5v13M17 5v13M10 10h4v3h-4z"/>',
   crest:
     '<circle cx="12" cy="12" r="11.25" stroke-width=".75"/><path fill="currentColor" stroke="none" d="M11.5 3.4 11 14l-6.9 1.1zm1.4 2 .36 8.33 5.56.7z"/><path d="M4.8 16.25q1.7 1.2 3.6.12 1.7-1 3.5 0 1.8 1 3.5 0t3.5 0M7.4 18.6q1.3-1 3.2 0t3.4 0 2.6 0" stroke-width="1.05"/>',
   sun: '<circle cx="12" cy="12" r="4.65" fill="currentColor"/><path d="M2 12h2m16 0h2M12 2v2m0 16v2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19"/>',

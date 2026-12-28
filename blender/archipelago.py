@@ -652,12 +652,218 @@ def outcrops():
     end("Skerries", bake=True)
 
 
+def fleet():
+    # Matching station dimensions in src/voyage.js. Stage the four ships
+    # alongside one another in the source file, separate from the islands.
+    for i, (name, length, beam, deck, mast, base, trim) in enumerate(
+        [
+            ("Trawler", 8, 2.95, 1.03, 5.35, "096678", "ff812d"),
+            ("Rescue", 10.6, 3.24, 1.19, 5.65, "ee4922", "ff6a27"),
+            ("Corvette", 13.6, 3.66, 1.43, 6.2, "376279", "2f596b"),
+            ("Cruiser", 17.6, 4.35, 1.66, 7.65, "476079", "304862"),
+        ]
+    ):
+        begin()
+        steel = "98b6c5"
+        pale = "e6f1eb"
+        glass = "124561"
+        gunmetal = "263d53"
+        L = length / 2
+        B = beam / 2
+        sections = [
+            (-1, 0.76),
+            (-0.94, 0.89),
+            (-0.67, 0.99),
+            (-0.27, 1),
+            (0.3, 0.99),
+            (0.55, 0.88),
+            (0.76, 0.64),
+            (0.91, 0.3),
+            (1, 0.02),
+        ]
+
+        def contour(scale, h):
+            return [
+                (x * B * s * scale, y * L * (0.88 + 0.12 * scale), h + 0.42 * max(y, 0) ** 3)
+                for s, part in [(1, sections), (-1, sections[::-1])]
+                for y, x in part
+            ]
+
+        loft(
+            [
+                contour(w, h)
+                for w, h in [
+                    (0.45, -0.85),
+                    (0.87, -0.05),
+                    (0.89, 0.11),
+                    (0.98, deck - 0.28),
+                    (1, deck - 0.18),
+                    (1.007, deck - 0.09),
+                    (0.99, deck),
+                    (0.945, deck + 0.015),
+                ]
+            ],
+            ["a72e2b", navy, base, ivory if i < 2 else steel, navy, trim, oak if i == 0 else "65808e"],
+            0.04,
+        )
+        rim = contour(0.94, deck + 0.35)
+        for k, pt in enumerate(rim):
+            a = V(pt)
+            b = V(rim[k - 1])
+            rod(a, b, 0.026, pale)
+            for f in [0, 0.5]:
+                x, y, z = a.lerp(b, f)
+                post(x, y, z - 0.365, 0.37, 0.019, pale, 6)
+        for s in [-1, 1]:
+            for k in range(5):
+                y = (k * 0.18 - 0.51) * L
+                rod((s * B * 0.938, y, deck - 0.51), (s * B * 0.983, y, deck - 0.51), 0.085, navy, 10)
+            # Contrasting diagonal hull bands
+            for x0, paint in [(0.34, ivory), (0.39, orange if i >= 2 else ivory)]:
+                poly(
+                    [
+                        (s * B * width, L * (x0 + dy), h)
+                        for width, dy, h in [
+                            (0.914, 0, 0.16),
+                            (0.906, 0.033, 0.16),
+                            (0.923, 0.103, deck - 0.26),
+                            (0.937, 0.07, deck - 0.26),
+                        ]
+                    ],
+                    paint,
+                )
+
+        def block(y, z, w, d, h, top, col):
+            def band(scale, height):
+                return [
+                    (x * w * scale, y + dy * d * scale, height)
+                    for x, dy in [
+                        (-0.8, -1),
+                        (0.8, -1),
+                        (1, -0.75),
+                        (1, 0.71),
+                        (0.7, 1),
+                        (-0.7, 1),
+                        (-1, 0.71),
+                        (-1, -0.75),
+                    ]
+                ]
+
+            loft([band(1, z), band(top, z + h)], [col])
+
+        cy = L * 0.19
+        step = 0.7 if i == 3 else 0.44 if i == 2 else 0
+        if step:
+            block(0.12 * L, deck, 0.77 * B, 0.45 * L, step, 0.89, steel)
+        foot = deck + step
+        block(cy, foot, B * 0.68, L * 0.282, 1, 0.91, pale)
+        block(cy, foot + 1, B * 0.68, L * 0.235, 0.57, 1.09, glass)
+        block(cy, foot + 1.56, B * 0.77, L * 0.265, 0.125, 1, trim)
+        block(cy, foot + 1.68, B * 0.72, L * 0.246, 0.045, 1, pale)
+        top = foot + 1.73
+        for s in [-1, 1]:
+            for a in [-0.7, 0, 0.7]:
+                rod(
+                    (s * B * 0.68, cy + a * L * 0.235, foot + 1),
+                    (s * B * 0.75, cy + a * L * 0.253, foot + 1.56),
+                    0.035,
+                    pale,
+                )
+                rod(
+                    (a * B * 0.66, cy + s * L * 0.235, foot + 1),
+                    (a * B * 0.72, cy + s * L * 0.26, foot + 1.56),
+                    0.032,
+                    pale,
+                )
+            torus((s * B * 0.68, cy - 0.54, foot + 0.57), 0.247, 0.068, red, 24, (s, 0, 0), True)
+            post(s * B * 0.64, cy, top, 0.15, 0.071, "ff2f24" if s < 0 else "16ee99")
+            post(s * 0.56, cy + 0.25, top, 0.99, 0.022, navy)
+        post(0, cy, top, mast - top + 0.14, 0.145 if i < 2 else 0.26, steel, 8, 0.039)
+        for j in range(1, 3):
+            z = top + (mast - top) * j / 3
+            w = B * (0.81 - j * 0.11)
+            box((0, cy, z), (w * 2, 0.13, 0.096), pale)
+            for s in [-1, 1]:
+                rod((0, cy, z - 0.52), (s * w, cy, z), 0.032, steel)
+                post(s * w, cy, z, 0.26, 0.029, navy)
+        post(0, cy, mast + 0.14, 0.15, 0.076, "ffd05c")
+        # Trailing fishing boom
+        rod((B * 0.86, -0.68 * L, deck), (B + 0.7, -0.76 * L, deck + 1.6), 0.035, iron, 7, 0.012)
+        if i == 0:
+            for s in [-1, 1]:
+                rod((s * 1.18, -2.82, deck), (s * 0.98, -3.12, 3.46), 0.082, orange)
+                rod((s * 1.18, -1.62, deck), (s * 0.98, -3.12, 3.46), 0.055, ivory)
+                for y in [-2.1, -1.3]:
+                    post(s * 0.92, y, deck, 0.59, 0.32, "19838b")
+                    torus((s * 0.92, y, deck + 0.59), 0.285, 0.04, sand)
+            box((0, -3.12, 3.46), (2.3, 0.19, 0.18), orange)
+            rod((0, -3.12, 3.46), (0, -3.12, 2.48), 0.023, iron)
+            torus((0, -3.12, 2.34), 0.142, 0.039, orange, 16, (0, 1, 0))
+            for j in range(7):
+                torus((0, -2.7, deck + 0.26 + j * 0.09), 0.45 - j * 0.033, 0.084, "d5b373")
+        elif i == 1:
+            # Inflatable tender on the aft launch ramp
+            box((0, -2.77, deck + 0.18), (1.2, 2.52, 0.31), navy)
+            for s in [-1, 1]:
+                rod((s * 0.57, -4, deck + 0.45), (s * 0.57, -1.62, deck + 0.45), 0.199, orange)
+                rod((s * 0.57, -1.62, deck + 0.45), (0, -1.28, deck + 0.62), 0.199, orange)
+                for y in [-3.5, -2.1]:
+                    rod((s * 0.57, y, deck + 0.45), (s * 0.57, y + 0.11, deck + 0.45), 0.207, ivory)
+            box((0, -3.97, deck + 0.45), (0.54, 0.45, 0.78), iron)
+            for x in [-0.29, 0.29]:
+                box((x, cy + 0.72, top + 0.12), (0.48, 0.25, 0.22), "329dff")
+        else:
+            # Exhaust stacks, radar domes and foredeck turret
+            for s in [-1, 1]:
+                x = s * B * 0.36
+                y = -0.225 * L
+                post(x, y, deck, 2.25, 0.395, steel, 8, 0.34)
+                post(x, y, deck + 2.25, 0.18, 0.345, red, 8)
+                post(x, y, deck + 2.43, 0.35, 0.345, gunmetal, 8)
+                box((s * B * 0.745, -0.065 * L, deck + 0.33), (0.49, 1.78, 0.67), pale)
+                for j in range(4):
+                    box((s * B * 0.878, -0.065 * L + 0.23 * j, deck + 0.44), (0.015, 0.103, 0.32), iron)
+            post(0, cy + 0.97, top, 0.32, 0.264, gunmetal)
+            blob((0, cy + 0.97, top + 0.55), (0.47, 0.47, 0.47), pale, 0, 12, 7)
+            post(0, L * 0.675, deck + 0.13, 0.2, 0.69, navy)
+            block(L * 0.675, deck + 0.32, 0.59, 0.56, 0.52, 0.63, steel)
+            for x in [-0.136, 0.136]:
+                rod(
+                    (x, L * 0.675, deck + 0.6), (x, L * 0.675 + 1.48, deck + 0.94), 0.077, iron, 8, 0.05
+                )
+            if i == 3:
+                # Octagonal landing pad and a compact hangar
+                block(-0.15 * L, deck, 0.7 * B, 0.235 * L, 1.46, 0.93, steel)
+                box((0, -0.389 * L, deck + 0.59), (1.95, 0.09, 1.12), iron)
+                for j in range(6):
+                    box((0, -0.402 * L, deck + 0.22 + j * 0.153), (1.83, 0.12, 0.122), "748798")
+                y = -0.686 * L
+                post(0, y, deck, 0.14, 2.01, "284759", 8)
+                torus((0, y, deck + 0.144), 1.53, 0.033, ivory, 40)
+                for s in [-1, 1]:
+                    box((s * 0.45, y, deck + 0.16), (0.178, 1.43, 0.025), ivory)
+                box((0, y, deck + 0.16), (0.88, 0.174, 0.025), ivory)
+                for a in circle(8):
+                    post(a.x * 1.95, y + a.y * 1.95, deck + 0.15, 0.077, 0.062, orange)
+            else:
+                for s in [-1, 1]:
+                    for j in range(3):
+                        rod(
+                            (s * 0.75, -5.6, deck + 0.35 + j * 0.26),
+                            (s * 0.75, -3.52, deck + 0.35 + j * 0.26),
+                            0.149,
+                            pale,
+                        )
+        end(name, (24 + i * 8, -35, 0))
+
+
 boat()
 island("Beacon", (-30, 61, 0), 18, 14.84, 8.35)
 island("Mill", (-43, 170, 0), 22, 16, 8, True)
 arch()
 sail()
 outcrops()
+fleet()
 bpy.ops.object.light_add(type="SUN", location=(15, -20, 25))
 lamp = bpy.context.object
 lamp.data.energy = 2

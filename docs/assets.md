@@ -27,14 +27,14 @@ npm run assets
 blender -b --factory-startup --python-exit-code 1 -P blender/archipelago.py
 ```
 
-脚本从自身位置解析项目根路径。检查进程退出码、八个对象的顶点输出、BLEND 保存和 glTF 导出结束日志。仅看到保存成功时还不能确认 GLB 已更新。Blender 5.2.3 可能提示 `Material.use_nodes` 将弃用，升级 Blender 时再核对该调用。
+脚本从自身位置解析项目根路径。检查进程退出码、十二个对象的顶点输出、BLEND 保存和 glTF 导出结束日志。仅看到保存成功时还不能确认 GLB 已更新。Blender 5.2.3 可能提示 `Material.use_nodes` 将弃用，升级 Blender 时再核对该调用。
 
 ### 网格与材质
 
 - `begin()` 清空当前网格的顶点、面与颜色缓存。用 `loft/rod/box/blob` 等构件生成局部几何，`end(name, origin, bake)` 注册对象。把独立动画部件分成独立节点，设好旋转原点。
 - 默认使用种子 49。部分细节会暂存并恢复随机状态。增加一处随机调用可能连带改变另一座岛，纯装饰修改可沿用局部保存与恢复方式。
 - `end()` 用本对象的 BVH 估算遮蔽和方向光，把结果写到面角域浮点属性 `Pigment`。GLB 导出活动顶点色、法线和 Y 向上坐标，省略 Blender 材质。网页读取 `COLOR_0` 后使用自定义着色器。
-- 目前八个节点均为单个带索引的网格。运行时按精确名称获取对象，给顶层子节点直接赋材质。导出为多材质组、增加嵌套、合并动件或重命名时，同步修改读取逻辑和岸线输入。
+- 目前十二个节点均为单个带索引的网格。运行时按精确名称获取对象，给顶层子节点直接赋材质。导出为多材质组、增加嵌套、合并动件或重命名时，同步修改读取逻辑和岸线输入。
 
 ### 节点与挂点
 
@@ -43,7 +43,8 @@ Blender 使用米，+Y 为北，+Z 朝上。导出后 Three.js 坐标为 `(X, Z,
 | 节点 | 位置或职责 | 同步修改点 |
 | --- | --- | --- |
 | `Kestrel` | 船体原点在局部海面，船头朝负 Z | 船身沿纵横轴采样波高，鱼线起点为船体局部 `(1.587, 2.8, 2.115)`，窗灯有局部坐标范围 |
-| `Pennant` | 旗帜位于 `(0, 4.49, -0.18)` | 加载后挂在船下，旗杆端保持局部 X 接近 0，旗面向负 X 延伸 |
+| `Trawler`、`Rescue`、`Corvette`、`Cruiser` | Blender 里并排停在 Y = -35，运行时清除位置并挂到 `world.boat` | `fleet()` 与 [船型表](../src/voyage.js) 的长、宽、甲板高、桅杆高须一致。新船的鱼线起点为 `(beam/2+0.7, deck+1.6, length×0.38)` |
+| `Pennant` | 旗帜位于 `(0, 4.49, -0.18)` | 加载后挂在共用船组下，换船时更新高度与前后偏移，旗杆端保持局部 X 接近 0，旗面向负 X 延伸 |
 | `Beacon` | 灯塔岛中心 `(-30, -61)`，浮标 `(-19, -34)` | 发光点与扫光中心 `(-31, 19.4, -61)` 在 `effects.js`，灯室着色范围在 `paint.js` |
 | `Needle` | 石拱中心 `(62, -107)`，浮标 `(62, -94)` | 航道和相机均有拱顶高度例外，海图保留缺口 |
 | `Mill` | 风车港中心 `(-43, -170)`，浮标 `(-33.5, -140)` | 调整岛位置时一并检查风车、码头和海图底色 |
@@ -62,7 +63,7 @@ assert.equal(raw.toString('ascii', 0, 4), 'glTF')
 assert.equal(raw.readUInt32LE(4), 2)
 const glb = JSON.parse(raw.toString('utf8', 20, 20 + raw.readUInt32LE(12)))
 const roots = glb.scenes[glb.scene ?? 0].nodes.map(i => glb.nodes[i])
-for (const name of ['Kestrel','Pennant','Beacon','Needle','Mill','Rotor','Skerries','Sloop']) {
+for (const name of ['Kestrel','Trawler','Rescue','Corvette','Cruiser','Pennant','Beacon','Needle','Mill','Rotor','Skerries','Sloop']) {
   const nodes = roots.filter(n => n.name === name)
   assert.equal(nodes.length, 1, name)
   const parts = glb.meshes[nodes[0].mesh].primitives
@@ -82,7 +83,7 @@ NODE
 
 | 数据 | 消费者 | 注意事项 |
 | --- | --- | --- |
-| `shore.distance(x,z)` | 船舶碰撞、抛竿选点、海图 | 近似水平净距，单位米。陆地为 0，船体阈值为 2.52，钓点阈值为 1 |
+| `shore.distance(x,z)` | 船舶碰撞、抛竿选点、海图 | 近似水平净距，单位米。陆地为 0，船体阈值为 2.52，大船增加四个纵向采样点，钓点阈值为 1 |
 | `shore.elevation(x,z)` | 相机抬升 | 采样投影高程。普通陆地高处仍参与碰撞 |
 | `shore.texture` | 水面颜色与近岸泡沫 | 单通道，每米 10 级，最大 25.5 米。`paint.js` 用 `(p + vec2(192., 256.)) / 384.` 取样 |
 

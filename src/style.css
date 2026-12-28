@@ -701,3 +701,493 @@ footer button {
     height: 12px;
   }
 }
+#date,
+#yard,
+#salvage {
+  background: #092d44b8;
+  border: 1px solid #fff5d459;
+  border-radius: 15px;
+  backdrop-filter: blur(13px);
+  gap: 10px;
+  font-size: 14px;
+  box-shadow: 0 4px 18px #00142c1f;
+}
+#date {
+  position: absolute;
+  right: var(--edge);
+  top: 101px;
+  min-height: 42px;
+  padding: 7px 14px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.045em;
+}
+#date svg,
+#yard svg,
+#yard small {
+  color: var(--gold);
+}
+#yard {
+  padding: 10px 14px;
+  text-align: left;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+}
+#yard.ready {
+  border-color: var(--gold);
+  box-shadow: 0 0 18px #ffc869a6;
+}
+#yard small {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  margin-top: 2px;
+  letter-spacing: 0.025em;
+}
+#salvage {
+  position: absolute;
+  bottom: 101px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  padding: 11px 18px;
+  border-radius: 24px;
+  background: #093046e6;
+  color: #a2fff0;
+  border-color: #8ee9de9c;
+}
+#salvage > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+#meter {
+  position: relative;
+  width: 228px;
+  height: 12px;
+  border-radius: 9px;
+  background: #708e9c77;
+  margin: 1px 0 6px;
+}
+#meter i,
+#meter b {
+  display: block;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 4px;
+  background: var(--gold);
+  height: 100%;
+}
+#meter b {
+  height: 22px;
+  width: 4px;
+  top: -5px;
+  background: white;
+  box-shadow: 0 0 6px #002136;
+}
+dialog.yard,
+dialog.calendar {
+  width: min(550px, 94vw);
+  padding: 28px 31px;
+  background: linear-gradient(142deg, #103d52f5, #061f33f5);
+}
+.yard h2,
+.calendar h2 {
+  margin-bottom: 18px;
+}
+.wallet {
+  position: absolute;
+  right: 78px;
+  top: 34px;
+  font-size: 14px;
+}
+.shipView {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  background-color: #164359;
+  background-image:
+    linear-gradient(#a1e6ff0c 1px, transparent 1px),
+    linear-gradient(90deg, #a1e6ff0c 1px, transparent 1px),
+    radial-gradient(ellipse at 66% 68%, #3d8095, transparent 80%);
+  background-size:
+    24px 24px,
+    24px 24px,
+    100% 100%;
+  border: 1px solid #a8d7e12e;
+}
+#preview {
+  display: block;
+  width: 100%;
+  margin: 13px auto 3px;
+  filter: drop-shadow(0 10px 10px #05243866);
+}
+.shipView div {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  display: grid;
+  gap: 5px;
+  color: #c3e2e9;
+  font-size: 12px;
+  text-shadow: 0 1px 5px #142330;
+}
+.shipView strong {
+  font:
+    600 22px 'Songti SC',
+    serif;
+  color: var(--cream);
+  letter-spacing: 0.12em;
+}
+.shipView small {
+  color: var(--gold);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.fleet,
+.wait,
+.inventory,
+.cost,
+.almanac,
+.species div {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.fleet {
+  margin: 10px 0 20px;
+}
+.fleet button,
+.wait button {
+  padding: 9px 0;
+  flex: 1;
+  border-radius: 9px;
+  font-size: 13px;
+  background: #e1f7ff0e;
+}
+.fleet .selected,
+.wait button:hover {
+  color: var(--gold);
+  background: #e5b36222;
+  outline: 1px solid #ffdf8c77;
+}
+.cost {
+  justify-content: space-between;
+  font-size: 14px;
+  margin: 14px 0 10px;
+}
+button:disabled,
+button:disabled:hover {
+  background: #ffffff14;
+  color: #c1d6df;
+  cursor: default;
+  transform: none;
+}
+dialog h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 20px 0 12px;
+  font-size: 15px;
+}
+dialog h3 small,
+.inventory small,
+.wait small {
+  color: #b9dae3;
+  font-weight: 400;
+}
+.inventory {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.inventory div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 10px;
+  background: #08233588;
+  font-size: 13px;
+  border-radius: 9px;
+}
+.inventory svg {
+  color: #9ddae7;
+}
+.inventory small {
+  margin-left: auto;
+  font-size: 12px;
+}
+.yard p,
+.calendar p,
+.orderCard p {
+  color: #c1d9e3;
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 13px 0;
+}
+.textLink {
+  display: flex;
+  font-size: 14px;
+  color: var(--gold);
+  margin: 14px auto 0;
+  min-height: 30px;
+}
+.almanac,
+.orderCard {
+  padding: 15px 19px;
+  border-radius: 14px;
+  background: linear-gradient(120deg, #216076, #0c384e);
+  color: var(--gold);
+  gap: 14px;
+}
+.almanac b {
+  font: 34px Georgia;
+}
+.almanac span {
+  margin-left: auto;
+  color: #e1f7ff;
+  font-size: 15px;
+}
+.wait button {
+  display: grid;
+  gap: 6px;
+  padding: 13px 1px;
+}
+.species div {
+  padding: 11px 14px;
+  border-top: 1px solid #a3ecff21;
+  font-size: 14px;
+  gap: 12px;
+}
+.species span {
+  flex: 1;
+  display: flex;
+  gap: 3px;
+  align-items: center;
+}
+.species .now {
+  background: #96dbe213;
+  border-radius: 8px;
+}
+.species .caught {
+  color: #87e7bc;
+}
+.orderCard p {
+  margin: 5px 0 0;
+}
+@media (max-width: 1140px) {
+  .commands > span:nth-of-type(3) {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .commands {
+    display: none;
+  }
+}
+@media (pointer: coarse), (max-width: 760px), (max-height: 540px) {
+  #date kbd,
+  #salvage kbd,
+  #yard kbd {
+    display: none;
+  }
+  #yard {
+    padding: 7px 11px;
+    gap: 7px;
+    font-size: 13px;
+  }
+  #gear {
+    gap: 13px;
+    right: 24px;
+  }
+  #salvage {
+    bottom: 158px;
+    left: auto;
+    right: 24px;
+    transform: none;
+    padding: 11px 15px;
+    font-size: 13px;
+  }
+  #salvage > span {
+    gap: 7px;
+  }
+  #meter {
+    width: min(190px, 46vw);
+  }
+  #bite {
+    right: 24px;
+    left: auto;
+    transform: none;
+    font-size: 13px;
+  }
+  #toast {
+    max-width: 93vw;
+    white-space: normal;
+    text-align: center;
+    width: max-content;
+  }
+}
+@media (max-width: 760px), (max-height: 540px) {
+  #date {
+    top: 64px;
+    min-height: 33px;
+    padding: 6px 10px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  dialog.map p {
+    display: block;
+    font-size: 12px;
+  }
+  dialog.yard,
+  dialog.calendar {
+    padding: 23px 17px;
+  }
+  .wallet {
+    font-size: 13px;
+    right: 64px;
+    top: 31px;
+  }
+  .shipView div {
+    top: 9px;
+    left: 10px;
+    gap: 2px;
+    font-size: 10px;
+  }
+  .shipView strong {
+    font-size: 18px;
+  }
+  .cost,
+  .fleet button,
+  .inventory div,
+  .inventory small,
+  .species div {
+    font-size: 12px;
+  }
+  .inventory div {
+    padding: 9px 7px;
+    gap: 4px;
+  }
+  .inventory svg {
+    display: none;
+  }
+  .species div {
+    gap: 5px;
+    padding: 11px 6px;
+  }
+  .almanac {
+    padding: 11px;
+    gap: 8px;
+  }
+  .almanac b {
+    font-size: 28px;
+  }
+  #toast {
+    top: 27%;
+  }
+}
+@media (max-width: 380px) {
+  #gear {
+    right: 15px;
+    gap: 9px;
+  }
+  #cast {
+    width: 74px;
+  }
+  #yard svg {
+    display: none;
+  }
+  #joystick {
+    left: 17px;
+    width: 100px;
+    height: 100px;
+  }
+  .cost,
+  .fleet button,
+  .inventory div,
+  .inventory small {
+    font-size: 11px;
+  }
+}
+@media (max-height: 540px) {
+  #salvage {
+    bottom: 125px;
+  }
+  #bite {
+    bottom: 126px;
+  }
+  #toast {
+    top: 44%;
+  }
+}
+#preview {
+  transform: translateX(12%);
+}
+@media (max-width: 540px) {
+  .shipView div span {
+    max-width: 100px;
+    line-height: 1.55;
+  }
+  #preview {
+    margin: 26px 0 4px;
+  }
+}
+#raceTime {
+  position: absolute;
+  left: 50%;
+  top: 96px;
+  transform: translateX(-50%);
+  font:
+    600 16px/1.5 'PingFang SC',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid #ffdb89aa;
+  border-radius: 24px;
+  color: var(--gold);
+  padding: 9px 20px;
+  background: #0a2c44de;
+  white-space: nowrap;
+}
+.raceCard {
+  padding: 15px;
+  background: #18435c;
+  border-radius: 14px;
+  margin: 14px 0;
+}
+.raceCard h3 {
+  margin-top: 0;
+}
+.raceCard p {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.raceCard button {
+  padding: 10px;
+  font-size: 14px;
+}
+@media (max-width: 760px), (max-height: 540px) {
+  #raceTime {
+    font-size: 13px;
+    top: 110px;
+    padding: 7px 12px;
+  }
+}
+@media (max-height: 540px) {
+  #raceTime {
+    top: 16px;
+  }
+}
+.racing #toast {
+  top: 26%;
+}
+@media (max-width: 760px) {
+  .racing #toast {
+    top: 27%;
+  }
+}
+@media (max-height: 590px) {
+  .racing #toast {
+    top: 42%;
+  }
+}

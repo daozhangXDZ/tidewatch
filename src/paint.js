@@ -2,12 +2,18 @@ import * as T from 'three'
 
 // All art-directed mixes here use display-referred RGB. Pigment attributes in glTF are linear.
 const atmosphere = `
-uniform float time, storm, dusk, flash, surge;
+uniform float time, storm, dusk, flash, surge, night, daylight;
+uniform vec4 season;
+uniform vec2 sizeXZ;
+vec3 lightDir(){
+  return normalize(vec3(.347,.125+.13*daylight-.058*dusk+.099*night,-1.));
+}
 uniform vec2 boatPos, waveDir;
 uniform float front;
 uniform sampler2D grain;
 vec3 haze(){
-  return mix(mix(vec3(.76,.91,.97),vec3(1.,.68,.51),dusk),vec3(.39,.56,.68)+flash*.45,storm);
+  vec3 day=mix(mix(vec3(.76,.91,.97),vec3(1.,.68,.51),dusk),vec3(.39,.56,.68)+flash*.45,storm);
+  return mix(day,vec3(.216,.343,.516)+season.w*vec3(.0,.13,.11)+flash*.4,night*.955);
 }
 float mist(float d){
   float x=max(0.,d-15.)*(.0044+.0045*storm);
@@ -34,6 +40,13 @@ export function skyMaterial(uniforms) {
       `
     varying vec3 v;
     uniform sampler2D sky;
+    float stars(vec3 d,float freq){
+      vec3 grid=d*freq;
+      vec3 cell=floor(grid);
+      float seed=fract(sin(dot(cell,vec3(65.9,11.32,94.567)))*4652.11);
+      float radius=length(fract(grid)-.5);
+      return smoothstep(.925,1.,seed)*(1.-smoothstep(.014,.137,radius))*(.73+.27*sin(time*1.9+seed*338.));
+    }
     vec3 paint(float u,float y) {
       vec3 a=texture2D(sky,vec2(u,.503+.49*y)).rgb;
       vec3 b=texture2D(sky,vec2(u,.002+.492*y)).rgb;
@@ -54,10 +67,32 @@ export function skyMaterial(uniforms) {
       c=mix(c,haze(),.87*exp(-h*55.));
       vec3 zen=mix(mix(vec3(.06,.36,.72),vec3(.22,.136,.41),dusk),vec3(.084,.115,.212),storm);
       c=mix(c,zen,smoothstep(.352,.48,h));
-      vec3 sunDir=normalize(vec3(.347,.207-.13*dusk,-1.));
+      vec3 sunDir=lightDir();
       float sun=length(sunDir-d);
       vec3 sunColor=mix(vec3(1.,.83,.54),vec3(1.,.47,.17),dusk);
       c+=sunColor*(.25*exp(-sun*6.)+.42*exp(-sun*20.)+.65*(1.-smoothstep(.029,.031,sun)))*(1.-storm);
+      c=mix(c,c*vec3(.89,1.035,1.055),season.y*.69);
+      c=mix(c,c*vec3(1.08,.964,.885)+vec3(.095,.01,.0),season.z*.91);
+      c=mix(c,c*vec3(.95,1.,1.04)+vec3(.15,.088,.056),season.w);
+      if(night>.001){
+        vec3 dark=mix(vec3(.16,.205,.45),vec3(.019,.042,.16),smoothstep(.0,.43,h));
+        float clouds=smoothstep(.22,1.,c.r);
+        dark+=clouds*vec3(.105,.178,.253);
+        float glimmer=stars(d,54.)+stars(d,109.)*.91;
+        dark+=vec3(1.,.92,.78)*glimmer*1.76*(1.-clouds*.85)*smoothstep(.02,.17,h);
+        // Two curtains of polar light drift above the winter islands.
+        float arc=.185+.069*sin(d.x*5.+d.z*3.+time*.15)+.045*sin(d.x*10.-time*.19);
+        float ribbon=h-arc;
+        float glow=exp(-abs(ribbon)*(ribbon<0.?58.:10.));
+        float strands=.46+.66*texture2D(grain,vec2(d.x*.64+d.z*.25-h*.13+time*.014,time*.006)).r;
+        dark+=season.w*strands*(vec3(.021,.68,.45)*glow+vec3(.32,.08,.41)*exp(-abs(ribbon-.091)*23.));
+        dark+=vec3(.48,.75,1.)*(.43*exp(-sun*7.)+.61*exp(-sun*29.));
+        float crater=texture2D(grain,d.xy*11.).g;
+        dark=mix(dark,vec3(1.,.97,.84)+crater*.18,1.-smoothstep(.035,.0367,sun));
+        dark=mix(dark,c*vec3(.36,.42,.54),storm);
+        dark=mix(dark,haze(),.86*exp(-h*48.));
+        c=mix(c,dark,night);
+      }
       c+=flash*vec3(.68,.73,.94)*(.25+c.b);
       gl_FragColor=vec4(c+(.5-whiteNoise(gl_FragCoord.xy))*.019,1.);
     }`,
@@ -102,6 +137,11 @@ export function pigment(uniforms, kind = 'land') {
       float brush=texture2D(grain,uv*vec2(.047,.23)).g-.5;
       float strokes=texture2D(grain,uv*vec2(.33,.78)).r-.5;
       #ifdef LAND
+        float green=smoothstep(.015,.16,c.g-c.b)*smoothstep(-.03,.08,c.g-c.r);
+        color=mix(color,color*vec3(.71,1.14,.8),green*season.y);
+        color=mix(color,vec3(.81,.284,.073)*(.56+c.g+brush*.63),green*season.z);
+        float snow=smoothstep(.24,.74,normal.y+brush*.57+green*.37)*smoothstep(.4,2.,w.y);
+        color=mix(color,vec3(.796,.92,.99)+.17*light+brush*.14,season.w*snow);
         color+=vec3(1.,.9,.65)*(brush*.148+strokes*.158);
         color*=mix(vec3(.55,.72,.83),vec3(1.),smoothstep(-.36,.97,w.y+brush*.64));
       #endif
@@ -114,10 +154,17 @@ export function pigment(uniforms, kind = 'land') {
         cold=color*vec3(.73,.75,.83)+vec3(.016,.023,.044);
       #endif
       color=mix(color,cold,storm);
+      #ifdef BOAT
+        color=mix(color,color*vec3(.48,.52,.71)+vec3(.044,.064,.122),night);
+      #else
+        color=mix(color,color*vec3(.166,.24,.429)+vec3(.021,.039,.117),night);
+      #endif
       color+=flash*vec3(.37,.49,.83)*(.27+.84*max(normal.y,0.));
       if(w.y>18.3&&w.y<20.3&&distance(w.xz,vec2(-31.,-61.))<1.31) color=vec3(1.0,.91,.54);
       #ifdef BOAT
-        if(c.b>c.r*1.43&&localPos.y>1.58&&localPos.y<2.32&&abs(localPos.x)<.82)color=mix(color,vec3(1.,.66,.22),max(dusk,storm)*.94);
+        bool glass=sizeXZ.y<1.1?(c.b>c.r*1.43&&localPos.y>1.58&&localPos.y<2.32&&abs(localPos.x)<.82):
+        (localPos.y>1.94&&c.b>c.r*3.8&&c.g>.18);
+        if(glass)color=mix(color,vec3(1.,.68,.235),max(night,max(dusk,storm))*.94);
       #endif
       color=mix(color,haze(),min(.965,mist(dist)));
       gl_FragColor=vec4(color,1.);
@@ -178,7 +225,7 @@ export function oceanMesh(uniforms) {
       float along=dot(delta,bow),side=dot(delta,vec2(-bow.y,bow.x));
       // A breaker shears around the hull. Limit sharp wave curvature under the keel.
       float tangent=hull.x+.06+along*sin(hull.y*.69)+side*sin(hull.z*.62);
-      float nearHull=1.-smoothstep(.81,1.8,length(vec2(along*.32,side*.78)));
+      float nearHull=1.-smoothstep(.81,1.8,length(vec2(along*.32/sizeXZ.y,side*.78/sizeXZ.x)));
       h=mix(h,min(h,tangent+.04),nearHull*storm);
       w=vec3(p.x,h,p.y);
       normalW=normalize(vec3(sea(p-vec2(.13,0))-sea(p+vec2(.13,0)),.26,sea(p-vec2(0,.13))-sea(p+vec2(0,.13))));
@@ -217,6 +264,8 @@ export function oceanMesh(uniforms) {
       deep=mix(deep,deep*vec3(.85,.55,.71)+vec3(.17,.013,.12),dusk);
       deep=mix(deep,vec3(.019,.092,.193)+vec3(.047,.165,.194)*(shallows+.28+n.z*.79+min(.62,w.y*.35)),storm);
       deep+=vec3(.0,.39,.36)*smoothstep(1.4,12.,w.y);
+      deep=mix(deep,deep*vec3(.95,.88,1.)+vec3(.09,.12,.17),season.w*.77);
+      deep=mix(deep,deep*vec3(.64,.25,.52)+vec3(.006,.015,.045),night);
       vec2 rc=mirrorCoord.xy/mirrorCoord.w*.5+.5;
       rc+=vec2(n.x*.041,n.z*.108)+ripple*.116;
       vec3 reflected=texture2D(reflection,clamp(rc,.002,.998)).rgb;
@@ -226,14 +275,14 @@ export function oceanMesh(uniforms) {
       vec3 col=mix(deep,reflected,reflectionAmount);
       col*=.86+.23*smoothstep(.34,.63,chop);
       // Backscatter, rippled reflection and glitter broken by tiny capillary waves.
-      vec3 sunDir=normalize(vec3(.347,.207-.13*dusk,-1.));
+      vec3 sunDir=lightDir();
       float spec=max(0.,dot(sunDir,ray));
       float sparkle=pow(spec,375.)*1.28+pow(spec,45.)*.112+smoothstep(.733,.926,c.g)*smoothstep(.56,.63,a.g)*.85;
       sparkle*=1.-storm;
-      col+=sparkle*mix(vec3(1.,.92,.7),vec3(1.,.46,.16),dusk);
+      col+=sparkle*mix(mix(vec3(1.,.92,.7),vec3(1.,.46,.16),dusk),vec3(.48,.79,1.),night);
       col+=vec3(.145,.264,.251)*smoothstep(.585,.68,chop)*(1.-storm*.65);
       vec2 local=p-boatPos;
-      float aft=-dot(local,bow), side=abs(dot(local,vec2(-bow.y,bow.x)));
+      float aft=-dot(local,bow)/sizeXZ.y, side=abs(dot(local,vec2(-bow.y,bow.x)))/sizeXZ.x;
       float keel=length(vec2(side*.82,(aft+.05)*.356));
       col*=1.-.69*(1.-smoothstep(.57,1.52,keel+.17*(b.g-.5)));
       float distFoam=d+(a.g-.5)*1.35+.31*sin(t*2.+b.g*6.);
@@ -250,7 +299,9 @@ export function oceanMesh(uniforms) {
       float foam=clamp(smoothstep(.68,1.18,bubbles+.616*(coastFoam+wakes+whitecap)-.22)*(coastFoam+wakes+whitecap)
                   +whitecap*.7+.6*(1.-smoothstep(.0,.5,distFoam)),0.,1.);
       vec3 white=mix(mix(vec3(.942,1.,.989),vec3(1.,.86,.79),dusk),vec3(.708,.863,.976),storm);
+      white=mix(white,vec3(.28,.52,.724)+vec3(.05,.5,.37)*min(wakes,1.),night);
       col=mix(col,white,foam);
+      col+=night*vec3(.0,.52,.48)*smoothstep(.55,.82,c.g)*min(wakes,1.);
       col=mix(col,haze(),mist(dist)*.88);
       col+=flash*(.13+.55*fresnel)*vec3(.57,.79,.97);
       gl_FragColor=vec4(col+.022*(whiteNoise(gl_FragCoord.xy)-.5),1.);

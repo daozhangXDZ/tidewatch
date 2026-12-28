@@ -1,3 +1,4 @@
+import { fleet, stats, landFish } from './voyage'
 import * as T from 'three'
 import { sites } from './scene'
 const red = new T.MeshBasicMaterial({ color: 0xff5828 })
@@ -73,11 +74,8 @@ export function tackle(world, state, audio) {
     const t = state.time
     if (state.fishing) {
       if (state.fishing === 'bite') {
-        const pool = ['银鲳', '青花鱼', '红鲷', '花鲈', '黄鳍金枪鱼', '星斑鱼']
-        const name = pool[(Math.floor(t) + state.active * 2) % pool.length]
-        const kg = (0.72 + Math.random() * (1.3 + state.active * 1.7)).toFixed(1)
-        state.catches.push({ name, kg })
-        toast('钓到 ' + name + '　' + kg + ' kg')
+        const { name, kg, value } = landFish(state)
+        toast(name + '　' + kg + ' kg　金币 +' + value)
         audio.splash()
         caught = t
       } else toast('鱼还没有咬钩，已收竿')
@@ -88,12 +86,13 @@ export function tackle(world, state, audio) {
         state.speed = 0
         return
       }
-      const a = state.yaw
+      const a = state.yaw,
+        offset = fleet[state.tier].length * 0.536
       for (const s of [1, -1]) {
         target.set(
-          state.x + 5.25 * s * Math.cos(a) + 3 * Math.sin(a),
+          state.x + 5.25 * s * Math.cos(a) + offset * Math.sin(a),
           0,
-          state.z - 5.25 * s * Math.sin(a) + 3 * Math.cos(a),
+          state.z - 5.25 * s * Math.sin(a) + offset * Math.cos(a),
         )
         if (world.shore.distance(target.x, target.z) > 1) break
       }
@@ -114,7 +113,7 @@ export function tackle(world, state, audio) {
       state.fishing = 'bite'
       audio.splash()
     }
-    if (state.fishing && t > bite + 2.22) {
+    if (state.fishing && t > bite + 2.22 + stats(state).biteExtra) {
       state.fishing = null
       toast('鱼脱钩了，再试一次吧')
     }
@@ -127,7 +126,10 @@ export function tackle(world, state, audio) {
     bobber.visible = line.visible = Boolean(state.fishing)
     if (state.fishing || catchFish.visible) {
       boat.updateMatrixWorld()
-      start.set(1.587, 2.8, 2.115).applyMatrix4(boat.matrixWorld)
+      const ship = fleet[state.tier]
+      if (state.tier) start.set(ship.beam / 2 + 0.7, ship.deck + 1.6, ship.length * 0.38)
+      else start.set(1.587, 2.8, 2.115)
+      start.applyMatrix4(boat.matrixWorld)
       target.y =
         height(target.x, target.z) + 0.06 + (state.fishing === 'bite' ? 0.18 * Math.sin(t * 20) : 0)
       const prog = Math.min(1, (t - when) * 1.54)

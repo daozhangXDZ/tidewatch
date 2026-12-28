@@ -1,3 +1,5 @@
+import { course } from './regatta'
+import { wrecks, order, closestWreck } from './voyage'
 import { sites } from './scene'
 
 const gold = '#ffd37b',
@@ -102,11 +104,38 @@ export function drawChart(shore) {
     if (full) circle(ctx, X(0), Y(-64), 174 * k, '#ffc67588', 1.4)
     else for (let i = 1; i < 3; i++) circle(ctx, r, m, i * r * 0.3, '#b9d6d52f')
     ctx.drawImage(tile, X(-192), Y(-256), 384 * k, 384 * k)
-    const next = sites
-      .filter((a) => !state.visited.includes(a.id))
-      .sort(
-        (a, b) => Math.hypot(a.x - state.x, a.z - state.z) - Math.hypot(b.x - state.x, b.z - state.z),
-      )[0]
+    if (!state.race)
+      for (const spot of wrecks) {
+        if (state.ready[spot.id] > state.time) continue
+        const cx = X(spot.x),
+          cy = Y(spot.z),
+          size = full ? 4 : 3
+        ctx.fillStyle = spot.deep ? '#ed9aff' : '#6cfff2'
+        ctx.fillRect(cx - size, cy - size, size * 2, size * 2)
+        ctx.strokeStyle = '#0a4253'
+        ctx.strokeRect(cx - size, cy - size, size * 2, size * 2)
+      }
+    const task = order(state)
+    const ready = state.cargo === task.amount
+    if (state.race) {
+      const remaining = course.slice(state.race.index)
+      remaining.forEach((gate, i) => {
+        const prev = remaining[i - 1]
+        if (prev) line(ctx, X(prev.x), Y(prev.z), X(gate.x), Y(gate.z), '#ffcc7799', 1.4)
+        circle(ctx, X(gate.x), Y(gate.z), i === 0 ? 7 : 3, i === 0 ? '#fff7d1' : '#ffd371', 2)
+      })
+    }
+    const next = state.race
+      ? course[state.race.index]
+      : (state.tracking && closestWreck(state)) ||
+        (ready
+          ? sites[task.destination]
+          : sites
+              .filter((a) => !state.visited.includes(a.id))
+              .sort(
+                (a, b) =>
+                  Math.hypot(a.x - state.x, a.z - state.z) - Math.hypot(b.x - state.x, b.z - state.z),
+              )[0])
     if (next) {
       ctx.setLineDash([3, 4])
       line(ctx, X(state.x), Y(state.z), X(next.x), Y(next.z), gold, 1.25)
@@ -114,6 +143,7 @@ export function drawChart(shore) {
     }
     for (const site of sites) {
       const visited = state.visited.includes(site.id)
+      if (ready && site === next) circle(ctx, X(site.x), Y(site.z), 10, '#fbad73', 2)
       ctx.save()
       ctx.translate(X(site.x), Y(site.z))
       ctx.shadowBlur = 4

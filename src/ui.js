@@ -1,3 +1,6 @@
+import { course, raceTime, raceCard } from './regatta'
+import { calendar, seasons, fleet, stats, order, closestWreck, canUpgrade, pointer } from './voyage'
+import { orderCard, yardPanel, calendarPanel } from './panels'
 import { icon } from './icons'
 import { sites } from './scene'
 import { drawChart, drawCompass } from './map'
@@ -35,10 +38,12 @@ export function interfaceLayer(state, world, actions) {
     <span>${icon('flag', 18)}巡岛 <strong id="patrol"></strong></span>
     <span>${icon('fish', 20)}渔获 <strong id="fishCount"></strong></span>
   </button>
-  <div id="skyList" hidden>
+  <button id="date" title="航海历 · T"></button>
+  <div id="skyList"  hidden>
     ${conditions.map((name, i) => `<button data-mode="${i}">${icon(skies[i])}${name}${icon('check', 17)}</button>`).join('')}
   </div>
-  <div id="waypoint" hidden><span id="place"></span><i></i></div>
+  <button id="raceTime" hidden title="打开海图或退出比赛"></button>
+  <div id="waypoint"  hidden><span id="place"></span><i></i></div>
   <div id="toast" role="status"></div>
   <section id="instruments">
     <button id="map" title="查看海图 · M" aria-label="查看海图"><canvas id="mini"></canvas></button>
@@ -56,10 +61,13 @@ export function interfaceLayer(state, world, actions) {
   </div>
   <div id="joystick"><i></i></div>
   <div id="gear">
-    ${button('log', '航行日志 · J', 'book')}
+    <button id="yard" title="船坞升级 · U">${icon('anchor', 23)}<span>船坞 <small id="hullName"></small></span>${key('U')}</button>
     <button id="cast" title="抛竿或收竿 · F">${icon('hook', 33)}<span id="castName">抛竿</span>${key('F')}</button>
   </div>
-  <div id="bite" hidden></div>
+  <button id="salvage" hidden><span>${icon('case', 21)}<span id="liftText"></span>${key('E')}</span>
+    <div id="meter" hidden><i></i><b></b></div>
+  </button>
+  <div id="bite"  hidden></div>
  </div>
  <dialog id="panel"></dialog>
  `,
@@ -71,7 +79,9 @@ export function interfaceLayer(state, world, actions) {
     lastToast = 0,
     lastMap = -1,
     panel = '',
-    previousTotals = ''
+    previousTotals = '',
+    lastDate = '',
+    previewIndex = 0
   const on = (id, callback) =>
     $(id).addEventListener('click', (e) => {
       e.stopPropagation()
@@ -89,14 +99,15 @@ export function interfaceLayer(state, world, actions) {
     state.paused = false
     actions.resume()
   }
-  function showPanel(id) {
+  function showPanel(id, refresh = false) {
     closeSkies()
-    if (panel === id) {
+    if (panel === id && !refresh) {
       closePanel()
       return
     }
     state.paused = true
     actions.pause()
+    if (id === 'yard' && !refresh) previewIndex = state.tier
     panel = id
     const p = $('panel')
     const catches = state.catches
@@ -108,20 +119,43 @@ export function interfaceLayer(state, world, actions) {
       )
       .join('')
     const hints = `<p>驶入三处金色浮标周围 12 米内，钓到 5 尾鱼，完成本次巡航。停船后可在任意海域抛竿，鱼咬钩时及时收竿。</p>`
+    const result = state.result
     const panels = {
-      map: `<h2>群岛海图</h2><canvas id="chart"></canvas><ul class="route">${route}</ul><p>金色菱形标记待巡浮标，白色箭头指向船头。靠近浮标即可记录巡访。</p>`,
-      pause: `<h2>航行暂停</h2>${stats}${hints}<div class="help">W / S &nbsp; 前进与倒车　 A / D &nbsp; 转向<br>F 或空格 &nbsp; 抛竿与收竿　 M &nbsp; 海图<br>拖动 &nbsp; 环视　 滚轮 &nbsp; 缩放　 C &nbsp; 隐藏界面<br>1–4 &nbsp; 切换天气　 0 &nbsp; 自动轮换</div>
+      finish:
+        id === 'finish'
+          ? `<h2>环岛赛 · ${result.medal}</h2>
+        <div class="almanac"><b>${result.time.toFixed(2)} s</b><span>${result.record ? '船型新纪录' : '顺利完赛'}</span></div>
+        <p>金币 +${result.coins}　钢材 +${result.steel}<br>本船最佳 ${state.records[state.tier].toFixed(2)} 秒</p>
+        <button class="primary" id="resume">继续巡航</button>`
+          : '',
+      yard: id === 'yard' ? yardPanel(state, previewIndex) : '',
+      calendar: id === 'calendar' ? calendarPanel(state) : '',
+      map: `<h2>群岛海图</h2><canvas id="chart"></canvas><button class="textLink" id="track" ${state.race ? 'hidden' : ''}>${state.tracking ? '取消补给箱追踪' : '追踪最近的补给箱'}　→</button>${raceCard(state)}<ul class="route">${route}</ul><p>金色菱形是巡岛浮标。橙圈标出交货点。蓝色方块是补给箱，紫色是深海箱。</p>`,
+      pause: `<h2>航行暂停</h2>${stats}${hints}<div class="help">W / S &nbsp; 前进与倒车　 A / D &nbsp; 转向<br>F 或空格 &nbsp; 抛竿与收竿　 M &nbsp; 海图<br>拖动 &nbsp; 环视　 滚轮 &nbsp; 缩放　 C &nbsp; 隐藏界面<br>E &nbsp; 打捞　 U &nbsp; 船坞　 T &nbsp; 航海历<br>1–4 &nbsp; 切换天气　 0 &nbsp; 自动轮换</div>
        <footer><button id="cinema">${icon('camera', 18)} 观景</button><button id="full">${icon('expand', 16)} 全屏</button><button id="restart">${icon('reset', 17)} 重开</button></footer>
        <button class="primary" id="resume">继续航行</button>`,
-      confirm: `<h2>重新出航？</h2><p>本次巡岛进度和鱼获将清零。</p><footer><button id="back">取消</button><button id="new">重新出航</button></footer>`,
-      log: `<h2>航行日志</h2>${stats}${hints}<ul>${route}</ul>
+      confirm: `<h2>重新出航？</h2><p>船只升级、装备、金币、图鉴与巡航进度将全部清零，并覆盖本机存档。</p><footer><button id="back">取消</button><button id="new">重新出航</button></footer>`,
+      log:
+        id !== 'log'
+          ? ''
+          : `<h2>航行日志</h2>${stats}${orderCard(state)}${hints}<ul>${route}</ul>
        <h3>鱼篓</h3>${
          !catches.length
            ? '<p>鱼篓还是空的。按 F 或点击抛竿开始垂钓。</p>'
            : '<ul>' +
              [...catches]
                .reverse()
-               .map((c) => '<li>' + icon('fish') + c.name + '<small>' + c.kg + ' kg</small></li>')
+               .map(
+                 (c) =>
+                   '<li>' +
+                   icon('fish') +
+                   c.name +
+                   '<small>' +
+                   c.kg +
+                   ' kg · ' +
+                   c.value +
+                   ' 金币</small></li>',
+               )
                .join('') +
              '</ul>'
        }`,
@@ -130,6 +164,43 @@ export function interfaceLayer(state, world, actions) {
     p.className = id
     p.innerHTML = button('dismiss', '关闭', 'close') + panels[id]
     if (!p.open) p.showModal()
+    if (!refresh) p.scrollTop = 0
+    if (id === 'yard') {
+      world.preview($('preview'), previewIndex)
+      p.querySelectorAll('[data-ship]').forEach(
+        (b) =>
+          (b.onclick = () => {
+            previewIndex = +b.dataset.ship
+            showPanel('yard', true)
+          }),
+      )
+      on('upgrade', () => {
+        if (!canUpgrade(state)) return
+        actions.upgrade()
+        closePanel()
+      })
+      on('findCase', () => showPanel('map'))
+    }
+    if (id === 'calendar') {
+      p.querySelectorAll('[data-hour]').forEach(
+        (b) =>
+          (b.onclick = () => {
+            actions.wait(+b.dataset.hour)
+            closePanel()
+          }),
+      )
+    }
+    if (id === 'map')
+      on('raceSwitch', () => {
+        actions.race()
+        closePanel()
+      })
+    if (id === 'map')
+      on('track', () => {
+        state.tracking = !state.tracking
+        closePanel()
+        toast(state.tracking ? '已追踪最近的补给箱' : '已恢复巡航指引')
+      })
     on('dismiss', closePanel)
     if (id === 'map') mapView($('chart').getContext('2d'), state, true)
     if ($('resume')) on('resume', closePanel)
@@ -170,8 +241,11 @@ export function interfaceLayer(state, world, actions) {
     $('audio').innerHTML = icon(state.sound ? 'sound' : 'mute')
   })
   on('pause', () => showPanel('pause'))
-  on('log', () => showPanel('log'))
+  on('yard', () => showPanel('yard'))
+  on('date', () => showPanel('calendar'))
+  on('salvage', actions.salvage)
   on('missions', () => showPanel('log'))
+  on('raceTime', () => showPanel('map'))
   on('map', () => showPanel('map'))
   on('mapKey', () => showPanel('map'))
   on('cast', actions.fish)
@@ -197,7 +271,54 @@ export function interfaceLayer(state, world, actions) {
   }
   function update() {
     if (lastToast < state.time) $('toast').classList.remove('show')
+    $('hud').classList.toggle('racing', !!state.race)
     if ($('hud').hidden) return
+    const date = calendar(state)
+    const clock = seasons[date.season] + '季　' + date.clock
+    if (clock !== lastDate) {
+      $('date').innerHTML = icon(date.night ? 'moon' : 'auto', 17) + clock + key('T')
+      lastDate = clock
+    }
+    const ship = fleet[state.tier].name + (state.refit ? ' +' + state.refit : '')
+
+    const ready = canUpgrade(state)
+    $('yard').classList.toggle('ready', ready)
+    const yardText = ready ? '可升级' : ship
+    if ($('hullName').textContent !== yardText) $('hullName').textContent = yardText
+    const box = closestWreck(state)
+    const ability = stats(state)
+    const winch = state.winch
+    $('raceTime').hidden = !state.race
+    $('gear').hidden = Boolean(state.race)
+    if (state.race) {
+      const target = course[state.race.index]
+      const bearing = Math.atan2(state.x - target.x, state.z - target.z) - state.yaw
+      const delta = Math.atan2(Math.sin(bearing), Math.cos(bearing))
+      const arrow = Math.abs(delta) < 0.19 ? '↑' : delta > 0 ? '←' : '→'
+      $('raceTime').textContent =
+        (state.race.start === null ? '加速起跑' : raceTime(state).toFixed(1) + ' s') +
+        '　' +
+        (state.race.index + 1) +
+        ' / ' +
+        course.length +
+        '　' +
+        arrow +
+        ' ' +
+        Math.round(Math.hypot(target.x - state.x, target.z - state.z)) +
+        ' m'
+    }
+    $('salvage').hidden =
+      state.race || state.fishing || (!winch && (!box || box.distance > ability.range))
+    if (!$('salvage').hidden) {
+      $('liftText').textContent = winch
+        ? '金色区域内起吊'
+        : (box.deep ? '深海打捞' : '打捞装备') + ' · ' + Math.round(box.distance) + ' m'
+      $('meter').hidden = !winch
+      if (winch) {
+        $('meter').firstElementChild.style.width = ability.halfWindow * 200 + '%'
+        $('meter').lastElementChild.style.left = pointer(state) * 100 + '%'
+      }
+    }
     let mode = state.mode + '-' + state.active
     if (lastMode !== mode) {
       lastMode = mode
@@ -225,17 +346,26 @@ export function interfaceLayer(state, world, actions) {
         world.u.surge.value * 9
       ).toFixed(1) + ' m/s'
     $('knots').textContent = (Math.abs(state.speed) * 1.944).toFixed(1)
-    document.querySelector('.gauge i').style.width = (100 * Math.abs(state.speed)) / 9 + '%'
+    document.querySelector('.gauge i').style.width = (100 * Math.abs(state.speed)) / ability.speed + '%'
     if (state.time - lastMap > 0.05 || state.time < lastMap) {
       mapView(ctx, state, false)
       drawCompass(compass, state)
       lastMap = state.time
     }
-    const target = sites
-      .filter((s) => !state.visited.includes(s.id))
-      .sort(
-        (a, b) => Math.hypot(state.x - a.x, state.z - a.z) - Math.hypot(state.x - b.x, state.z - b.z),
-      )[0]
+    const task = order(state),
+      delivery = state.cargo === task.amount
+    const target = state.race
+      ? course[state.race.index]
+      : state.tracking && box
+        ? { ...box, name: box.deep ? '深海箱' : '补给箱' }
+        : delivery
+          ? { ...sites[task.destination], name: '交货 · ' + sites[task.destination].name }
+          : sites
+              .filter((s) => !state.visited.includes(s.id))
+              .sort(
+                (a, b) =>
+                  Math.hypot(state.x - a.x, state.z - a.z) - Math.hypot(state.x - b.x, state.z - b.z),
+              )[0]
     const wp = $('waypoint')
     wp.hidden = true
     if (target) {

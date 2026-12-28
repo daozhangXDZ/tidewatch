@@ -12,6 +12,7 @@
 | `npm test` | 开发页面、根目录 HTML → 终端断言 | 每次交付代码前。命令自身不生成离线包 |
 | `npm run preview` | `dist/` → 本地静态预览服务 | 构建后复核打包版本 |
 | `npm run storyboard` | 实时场景 → 六张 JPG、`storyboard/takes.js`、`storyboard/分镜.jpg` | 刷新分镜或配色时 |
+| `node tools/seasons.mjs` | 游戏首屏与四种船型 → `storyboard/` 的游戏界面、极光巡航、四季航线 JPG | 检查船型及四季色调后刷新 |
 | `npm run reel` | 实时场景与离线音频 → `storyboard/潮汐巡航.mp4` | 明确需要更新演示视频时 |
 
 `node_modules/`、`dist/`、`.test-output/` 等由 [.gitignore](../.gitignore) 排除。离线 HTML、BLEND、GLB 和演示素材已纳入版本管理。即使源文件相同，BLEND、截图、鱼获和视频也可能变化。纯文档修改保留已有二进制产物。想验证生成流程时优先使用[临时副本](README.md)。

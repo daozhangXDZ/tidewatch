@@ -1,3 +1,5 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { wrecks, fleet } from './voyage'
 import * as T from 'three'
 import { randomStream } from './fields'
 
@@ -250,8 +252,8 @@ function foamSystem(world) {
           true,
         )
       } else {
-        const along = range(-2.32, 1.77),
-          r = range(0.97, 1.24) * s
+        const along = range(-2.32, 1.77) * u.sizeXZ.value.y,
+          r = range(0.97, 1.24) * s * u.sizeXZ.value.x
         const x = state.x + along * bow.x - r * bow.y,
           z = state.z + along * bow.y + r * bow.x
         const speed = range(0.3, 1.8) * (rate + wind * 0.63 + 0.21),
@@ -300,7 +302,7 @@ function beacons(world) {
       blending: T.AdditiveBlending,
       depthWrite: false,
       vertexShader: `varying float f; void main(){f=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying float f;uniform float storm,dusk;void main(){gl_FragColor=vec4(1.,.81,.4,pow(f,1.6)*(.03+.24*max(dusk,storm)));}`,
+      fragmentShader: `varying float f;uniform float storm,dusk,night;void main(){gl_FragColor=vec4(1.,.81,.4,pow(f,1.6)*(.03+.24*max(night,max(dusk,storm))));}`,
     }),
   )
   beam.position.copy(light.position)
@@ -309,10 +311,109 @@ function beacons(world) {
   lamp.position.set(0, 2.03, 1.1)
   world.boat.add(lamp)
   return (state) => {
-    const night = Math.max(u.storm.value, u.dusk.value)
+    const night = Math.max(u.storm.value, u.dusk.value, u.night.value)
+    lamp.position.set(0, 2.03 + state.tier * 0.37, state.tier ? 0.5 : 1.1)
+    lamp.scale.setScalar(fleet[state.tier].beam)
     lamp.material.opacity = night * 0.51
     light.material.opacity = 0.44 + night
     beam.rotation.y = -state.time * 0.61
+  }
+}
+
+function flurries({ scene, u }) {
+  const random = randomStream(941)
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(Array.from({ length: 3 * 2400 }, random), 3))
+  const flakes = new T.Points(
+    g,
+    new T.ShaderMaterial({
+      uniforms: u,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+    uniform float time,storm;
+    uniform vec4 season;
+    varying float alpha,angle;
+    void main(){
+      float winter=season.w;
+      float t=time*(.62+position.x*.75);
+      angle=t*2.+position.y*52.;
+      vec3 p=position*vec3(48.,20.,48.);
+      p.x+=t*(1.1+storm*3.)+sin(angle)*.31;
+      p.z+=.72*cos(t*1.2);
+      p.y-=t*(.77+winter);
+      p=mod(p,vec3(48.,20.,48.))-vec3(24.,.7,24.);
+      p.xz+=cameraPosition.xz;
+      p.y+=max(0.,cameraPosition.y-10.);
+      vec4 v=viewMatrix*vec4(p,1.);
+      float count=season.x*.087+season.z*.146+winter;
+      alpha=smoothstep(.0,.045,count-float(gl_VertexID)/2400.)*smoothstep(1.,5.,-v.z)*(1.-smoothstep(16.,27.,-v.z));
+      gl_PointSize=clamp((89.-winter*23.)/max(.1,-v.z),1.,17.);
+      gl_Position=projectionMatrix*v;
+    }`,
+      fragmentShader: `
+    varying float alpha,angle;
+    uniform vec4 season;
+    void main(){
+      vec2 p=gl_PointCoord-.5;
+      p=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*p;
+      p.x*=1.+(1.-season.w)*(1.1+sin(angle)*.8);
+      vec3 c=mix(mix(vec3(1.,.81,.807),vec3(1.,.52,.11),season.z),vec3(.94,.987,1.),season.w);
+      gl_FragColor=vec4(c,alpha*(1.-smoothstep(.21,.49,length(p)))*.84);
+    }`,
+    }),
+  )
+  flakes.frustumCulled = false
+  scene.add(flakes)
+  return () => (flakes.visible = u.season.value.y < 0.995)
+}
+
+function salvageBuoys({ scene, height }) {
+  // A single vertex-coloured mesh per case, with an enamel lid and brass clasps.
+  function caseMesh(tint) {
+    const parts = []
+    function plank(x, y, z, w, h, d, color) {
+      const box = new T.BoxGeometry(w, h, d).translate(x, y, z)
+      const c = new T.Color(color)
+      const colors = Array.from({ length: box.attributes.position.count }, () => c.toArray()).flat()
+      box.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+      parts.push(box)
+    }
+    plank(0, 0, 0, 1.29, 0.37, 0.98, 0x173949)
+    plank(0, 0.27, 0, 1.16, 0.45, 0.86, 0xbb6228)
+    plank(0, 0.55, 0, 1.24, 0.18, 0.96, tint)
+    for (const x of [-0.39, 0.39]) plank(x, 0.41, 0, 0.095, 0.5, 0.99, 0xffda7a)
+    for (const z of [-0.493, 0.493]) plank(0, 0.44, z, 0.21, 0.19, 0.065, 0xffe8ab)
+    const g = mergeGeometries(parts)
+    parts.forEach((p) => p.dispose())
+    return new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 }))
+  }
+  const models = [caseMesh(0x28dce8), caseMesh(0xce75ff)]
+  const ring = new T.TorusGeometry(0.31, 0.052, 6, 4)
+  const cases = wrecks.map((spot) => {
+    const group = new T.Group()
+    const mesh = models[Number(spot.deep)].clone()
+    const tint = spot.deep ? 0xe898ff : 0x79fffa
+    const marker = new T.Mesh(ring, flat(tint))
+    marker.rotation.z = Math.PI / 4
+    const light = glow(tint, 2.35)
+    group.add(mesh, marker, light)
+    scene.add(group)
+    return { group, mesh, marker, light, spot }
+  })
+  return (s) => {
+    for (const { group, mesh, marker, light, spot } of cases) {
+      const { id, x, z } = spot
+      const distance = Math.hypot(s.x - x, s.z - z)
+      group.visible = !s.race && s.time >= s.ready[id] && distance < 115
+      if (!group.visible) continue
+      const a = s.time * 1.9 + id
+      group.position.set(x, height(x, z) + 0.05, z)
+      mesh.rotation.set(0.11 * Math.cos(a), id + 0.3, 0.16 * Math.sin(a))
+      marker.position.y = light.position.y = 1.35 + 0.135 * Math.sin(a)
+      marker.rotation.y = s.time * 1.41 + id
+      light.material.opacity = 0.61 + 0.22 * Math.sin(a)
+    }
   }
 }
 
@@ -320,11 +421,15 @@ export function effects(world) {
   const birds = birdColony(world.scene),
     weather = makeWeather(world),
     spray = foamSystem(world),
+    flakes = flurries(world),
+    crates = salvageBuoys(world),
     lights = beacons(world)
   return (state, dt, thunder) => {
     birds(state, world.u.storm.value)
     weather(state, dt, thunder)
     spray(state, dt)
     lights(state)
+    flakes()
+    crates(state)
   }
 }

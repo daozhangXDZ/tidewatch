@@ -1,3 +1,4 @@
+import { fleet, stats } from './voyage'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { oceanNoise, coastline, randomStream } from './fields'
@@ -63,7 +64,8 @@ export async function makeScene() {
   sky.generateMipmaps = false
   sky.minFilter = T.LinearFilter
   const get = (name) => model.scene.getObjectByName(name)
-  const boat = get('Kestrel'),
+  const boat = new T.Group(),
+    models = fleet.map((ship) => get(ship.id)),
     rotor = get('Rotor'),
     sloop = get('Sloop')
   const objs = ['Beacon', 'Mill', 'Needle', 'Skerries'].map(get)
@@ -73,6 +75,10 @@ export async function makeScene() {
     time: 0,
     storm: 0,
     dusk: 0,
+    night: 0,
+    daylight: 0.5,
+    season: new T.Vector4(1, 0, 0, 0),
+    sizeXZ: new T.Vector2(1, 1),
     flash: 0,
     surge: 0,
     front: 999,
@@ -90,7 +96,13 @@ export async function makeScene() {
   const u = Object.fromEntries(Object.entries(uniforms).map(([key, value]) => [key, { value }]))
   const land = pigment(u)
   for (const o of model.scene.children) o.material = land
-  boat.material = pigment(u, 'boat')
+  const hullMaterial = pigment(u, 'boat')
+  for (const mesh of models) {
+    mesh.position.set(0, 0, 0)
+    mesh.material = hullMaterial
+    boat.add(mesh)
+  }
+  scene.add(boat)
   const flag = get('Pennant')
   flag.material = pigment(u, 'flag')
   boat.add(flag)
@@ -141,6 +153,15 @@ export async function makeScene() {
     flat = new V()
   function place(state, dt) {
     const { x, z, yaw, orbit, tilt, time, speed } = state
+    const ship = fleet[state.tier]
+    if (boat.userData.tier !== state.tier) {
+      boat.userData.tier = state.tier
+      models.forEach((mesh, i) => (mesh.visible = i === state.tier))
+      flag.position.set(0, ship.mast, state.tier ? -0.095 * ship.length : -0.18)
+      flag.scale.setScalar(1 + state.tier * 0.105)
+      u.sizeXZ.value.set(ship.beam / 2.32, ship.length / 5.6)
+    }
+    const size = u.sizeXZ.value
     u.time.value = time
     u.boatPos.value.set(x, z)
     u.bow.value.set(-Math.sin(yaw), -Math.cos(yaw))
@@ -152,15 +173,27 @@ export async function makeScene() {
     boat.position.set(x, height(x, z) - 0.06, z)
     const sx = Math.sin(yaw),
       cz = Math.cos(yaw)
+    const span = 1.86 * size.y,
+      stability = stats(state).stability
     const pitch = Math.atan(
-      (height(x - sx * 1.86, z - cz * 1.86) - height(x + sx * 1.86, z + cz * 1.86)) / 3.72,
+      (height(x - sx * span, z - cz * span) - height(x + sx * span, z + cz * span)) / (span * 2),
     )
-    const roll = Math.atan((height(x + cz, z - sx) - height(x - cz, z + sx)) * 0.5)
-    boat.rotation.set(pitch * 0.69 + speed * 0.007, yaw, roll * 0.62 - state.turn * 0.12, 'YXZ')
+    const roll =
+      Math.atan(
+        (height(x + cz * size.x, z - sx * size.x) - height(x - cz * size.x, z + sx * size.x)) /
+          (size.x * 2),
+      ) *
+      (1 - stability)
+    boat.rotation.set(
+      pitch * 0.69 + (speed * 0.007) / size.y,
+      yaw,
+      roll * 0.62 - state.turn * 0.12 * (1 - stability),
+      'YXZ',
+    )
     u.hull.value.set(boat.position.y, pitch, roll)
     const bearing = yaw + orbit
     const narrow = camera.aspect < 1
-    const range = (narrow ? 16.5 : 14.9) * state.zoom,
+    const range = (narrow ? 16.5 : 14.9) * state.zoom * (1 + (size.y - 1) * (narrow ? 0.73 : 0.48)),
       elev = 0.308 + tilt
     const r = range * Math.cos(elev)
     const camX = x + Math.sin(bearing) * r,
@@ -231,5 +264,62 @@ export async function makeScene() {
       visible: Math.abs(projected.z) < 1,
     }
   }
-  return { renderer, measure, scene, camera, boat, u, shore, height, place, render, project, water }
+  // A dry-dock view uses the actual hull, isolated from weather and game camera.
+  const previews = new Map()
+  function preview(canvas, index) {
+    const width = 960,
+      height = 330
+    if (!previews.has(index)) {
+      const ship = fleet[index]
+      const dock = new T.Scene()
+      const display = models[index].clone()
+      display.visible = true
+      display.material = pigment(
+        { ...u, night: { value: 0 }, storm: { value: 0 }, flash: { value: 0 }, dusk: { value: 0 } },
+        'boat',
+      )
+      dock.add(display)
+      const half = Math.max(3.13, ship.mast * 0.614)
+      const ratio = width / height
+      const lens = new T.OrthographicCamera(-half * ratio, half * ratio, half, -half, 0.1, 100)
+      lens.position.set(21, ship.mast * 0.42 + 5.3, 9)
+      lens.lookAt(0, ship.mast * 0.42, 0)
+      const target = new T.WebGLRenderTarget(width, height, { samples: 4 })
+      const pixels = new Uint8Array(width * height * 4)
+      renderer.setRenderTarget(target)
+      renderer.setClearColor(0, 0)
+      renderer.render(dock, lens)
+      renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels)
+      renderer.setRenderTarget(null)
+      renderer.setClearColor(0, 1)
+      target.dispose()
+      display.material.dispose()
+      const image = new ImageData(width, height)
+      for (let row = 0; row < height; row++) {
+        image.data.set(
+          pixels.subarray(row * width * 4, (row + 1) * width * 4),
+          (height - row - 1) * width * 4,
+        )
+      }
+      previews.set(index, image)
+    }
+    canvas.width = width
+    canvas.height = height
+    canvas.getContext('2d').putImageData(previews.get(index), 0, 0)
+  }
+  return {
+    preview,
+    renderer,
+    measure,
+    scene,
+    camera,
+    boat,
+    u,
+    shore,
+    height,
+    place,
+    render,
+    project,
+    water,
+  }
 }
